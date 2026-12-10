@@ -178,6 +178,32 @@ aPosObj  := MsObjSize(aInfo, aObjects, .T.)
 // posicione os controles a partir de aPosObj[1,1..4]
 ```
 
+### `ParamBox`: `MV_PARxx` volta com espaços — limpe antes de concatenar na query
+
+O `ParamBox` devolve o `MV_PARxx` com o tamanho do `Space(n)` usado como valor inicial.
+Concatenado direto na query, ele leva os espaços e o filtro opcional costuma ser montado
+dentro de um `If !Empty(MV_PARxx)` — que só roda quando o usuário preenche, então um erro
+de sintaxe nesse trecho só aparece **quando o filtro é informado** (ex.: "dá erro quando
+coloca o lote"). Ao montar o trecho:
+
+```advpl
+If !Empty(MV_PAR03)
+    cQry += " AND U06_LOTECT = '" + StrTran(AllTrim(MV_PAR03), "'", "''") + "' "
+EndIf
+```
+
+- `AllTrim` evita depender do tamanho do `Space()` (que pode não bater com o campo).
+- `StrTran(..., "'", "''")` impede que um apóstrofo digitado quebre a query (injeção de SQL).
+- Teste o relatório **com e sem** cada filtro opcional preenchido.
+
+### `D_E_L_E_T_` no `JOIN` precisa ser do alias que está sendo juntado
+
+Em `INNER JOIN SC6 ON ... AND SB8.D_E_L_E_T_ = ' '` o filtro de exclusão aponta para a
+tabela errada: a query compila e roda, mas traz itens **excluídos** da `SC6` (linhas
+duplicadas ou fantasmas no relatório). Em cada `JOIN`, o `D_E_L_E_T_` é sempre do alias do
+próprio `JOIN` (`... JOIN SC6 ON ... AND SC6.D_E_L_E_T_ = ' '`). Ao copiar uma linha de
+`JOIN` para criar outra, revise o alias do `D_E_L_E_T_`.
+
 ### Bugs clássicos encontrados em auditoria
 
 | Sintoma | Causa | Correção |
@@ -186,6 +212,7 @@ aPosObj  := MsObjSize(aInfo, aObjects, .T.)
 | `BREAK` com comportamento imprevisível | `BREAK` fora de `Begin Sequence` | Usar `Return` |
 | Vazamento de memória em relatórios | Objeto `FWMSExcel` não liberado | `FreeObj()` após `GetXMLFile` |
 | Variável com escopo indefinido em PE MVC | Atribuição sem `Local` | Declarar `Local` |
+| Relatório traz itens excluídos / linhas duplicadas | `D_E_L_E_T_` do `JOIN` com alias de outra tabela | Usar o alias do próprio `JOIN` |
 | Colisão entre usuários simultâneos | Tabela temporária com nome fixo | Sufixo de sessão/`GetNextAlias()` |
 | `Sleep()` fixo antes de `Activate()` | "Gambiarra" de timing | Remover; tratar a causa real |
 
